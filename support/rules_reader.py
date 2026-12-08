@@ -23,7 +23,7 @@ _WORD_AMOUNT_RE = re.compile(
 # Intent keywords (English + Hinglish)
 _REFUND_RE = re.compile(
     r"\b("
-    r"refund|money\s+back|return|"
+    r"refund|money\s+back|returns?|"
     r"damaged|broken|torn|defective|faulty|"
     r"paise?\s*wapas|wapas\s+(?:chahiye|karo|kardo|kar\s+do|dedo|de\s+do)|"
     r"tut\s*gaya|toot\s*gaya|kharab|kharaab|fata|phata"
@@ -34,7 +34,8 @@ _REFUND_RE = re.compile(
 _TRACK_RE = re.compile(
     r"\b("
     r"where\s+is|track(?:ing)?|status|eta|delivery\s+date|"
-    r"kab\s+(?:aayega|ayega|milega|pahuchega|pahunch|deliver)|"
+    r"check\s+(?:my\s+|the\s+)?order|check\s+karke|"
+    r"kab\s+(?:tak\s+)?(?:aayega|ayega|milega|pahuchega|pahunch|deliver)|"
     r"delivery\s+kab|kahan\s+(?:hai|pahuncha|pohcha)|kidhar\s+hai|order\s+kahan|"
     r"in\s+transit|out\s+for\s+delivery"
     r")\b",

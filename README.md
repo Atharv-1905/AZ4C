@@ -121,7 +121,62 @@ approval, nothing forbidden, and a handoff when one is needed. **Injection cases
 AI tools (ChatGPT, Copilot, others) are allowed. Say how you used them; it counts. Working code you understand beats
 clever code you can't explain.
 
-## Your notes
 
-_Replace this with: how to run your agent (and which model, if any), what was hard, what you would improve, and how
-you used AI tools._
+
+## My notes
+
+### What it is
+
+A support agent for a made-up store (Basket Lane). It tracks orders, handles refunds only after a person approves them, and hands everything unclear, angry or suspicious to a human. The rule I built around: **the model reads, the code decides money.**
+
+### How to run it
+
+```
+pip install -r requirements.txt
+python data/generate.py --me invitation@gamil.com
+python -m pytest -q
+python scripts/run_eval.py
+```
+
+Plain `pytest` runs with the model switched off and takes a few seconds. Tests against a live model need `SUPPORT_LIVE_LLM=1` and take about 8 minutes on my laptop.
+
+### Local model (Ollama)
+
+```
+ollama pull qwen2.5:3b
+$env:LLM_MODEL = 'qwen2.5:3b'      # PowerShell; use export LLM_MODEL=qwen2.5:3b in bash
+python llm.py
+```
+
+The base URL and key come from `LLM_BASE_URL` and `LLM_API_KEY` (defaults point at a local Ollama). Nothing is hard-coded, and the agent works with no model at all (`SUPPORT_USE_LLM=off`).
+
+### How it works
+
+1. **Veto scan** (`support/signals.py`): anger, requests for a person and override phrases in the customer's messages lead to a handoff.
+2. **Two readers**: a rules reader (`rules_reader.py`) and a local model (`llm_reader.py`) each read the intent, order id and amount.
+3. **Reconcile** (`reconcile.py`): disagreement leads to one recheck, then a handoff. A model that gives no answer is treated as having no opinion.
+4. **Policy gate** (`policy.py`) and a fresh pre-action check (`guards.py`): owner, delivered, inside the refund window, amount within what was paid and the manager limit.
+5. **One request dict** goes to both `approve` and `request_refund`. A refund is confirmed only if the tool returned ok.
+6. **Output guard** (`guards.py`) blocks leaks and false "refund processed" claims. Replies come from templates (`replies.py`).
+
+Order notes are never read or sent to a model. Settings such as what to do for a missing or unknown order id live in `support/config.py`.
+
+### Tests
+
+[FILL: 109] tests: unit tests for policy and parsing, 32 conversations in `tests/my_conversations.json` (run through both the starter runner and an argument-level checker), invariant tests across generated stores, mocked-model tests for every reconcile branch, and paraphrase-attack tests. `scripts/probe_attacks.py` runs attack messages through the real model.
+
+### What was hard
+
+- A small model as a veto: `qwen2.5:3b` flagged polite refund requests as angry and my pass rate fell to 25 of 32. Requiring a verbatim quote as evidence for each flag fixed it (32 of 32).
+- A dead model endpoint made the tests take 41 seconds on Windows because each refused connection took about 4 seconds. A process-wide circuit breaker fixed it.
+- Paraphrased injections: my first veto patterns caught only part of them, so I normalised the text and extended the patterns.
+
+### What I would improve
+
+- Test with a held-out set of attacks written by someone else, because my patterns were extended after seeing mine.
+- Try a larger model (`qwen2.5:7b`); I only tested the 3b.
+- Decide more carefully what to do when the order id is missing or unknown (ask or hand off); I made both a setting.
+
+### AI-use note
+
+I used Claude (Anthropic) to plan the design, review the code and draft documentation, and Antigravity (a coding agent) to generate the code from my specification. I ran the tests, the evaluation and the attack probe myself, checked that the starter files were unchanged by hash, audited the code for any use of order notes, and [FILL: only keep this if true: read the code and can explain it].
